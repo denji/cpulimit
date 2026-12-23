@@ -82,8 +82,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-13 was retired by GitHub: a job asking for it waits for a runner forever
-        os: [macos-14, macos-15]
+        # macos-{13,14,15} and were retired by GitHub: a job asking for a retired label waits for
+        # a runner forever. macos-26 and macos-latest are the ARM64 (M1) runners for public repositories.
+        os: [macos-26, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - run: bash tools/ci_run.sh "macos build" make WERROR=1 CFLAGS="-O2 -g" all

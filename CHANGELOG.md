@@ -7,6 +7,10 @@ documented in `man cpulimit` are the public interface that 1.x keeps stable.
 
 ## [Unreleased]
 
+### CI
+- The macOS job runs on `macos-26` and `macos-latest`, the supported ARM64 runners; `macos-{13,14,15}` is
+  retired and its job never started.
+
 ### Tests
 - `test/integration/wrapper_test.sh` (123 checks): cpulimit together with `nice`, `ionice`,
   `taskset`, `chrt`, `env`, `nohup`, `timeout` and `setsid`. A target started under a wrapper is
