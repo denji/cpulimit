@@ -210,10 +210,35 @@ measure() { # measure LIMIT SECONDS [busy args] -> prints the share of one CPU u
     kill -9 "$mp"; wait "$mp" 2>/dev/null
     awk -v a="$t0" -v b="$t1" -v x="$w0" -v y="$w1" 'BEGIN { printf "%.0f", (b - a) / 100 / (y - x) * 100 }'
 }
+
+test_first_chunk() {
+    # At 3% of a one-second chunk, the first stop is due after
+    # 30 ms. Missing it gives the target a full second.
+    start_busy
+    "$SPAWN" "$BIN" -l 3 -c 1000000 -p "$BP" > /dev/null 2>&1 &
+    LP=$!
+    track "$LP"
+
+    if saw_stopped "$BP" 5; then
+        used=$(ticks "$BP")
+        check "first chunk: target used $used ticks before stopping" \
+            [ "$used" -lt "$((hz / 2))" ]
+    else
+        bad "first chunk: target was never stopped"
+    fi
+
+    kill -TERM "$LP"
+    wait "$LP" 2>/dev/null
+    kill -9 "$BP"
+    wait "$BP" 2>/dev/null
+}
+
 if [ -n "$CPULIMIT_SKIP_TIMING" ]; then
     echo "skip  limit accuracy (CPULIMIT_SKIP_TIMING set)"
 else
     hz=$(getconf CLK_TCK 2>/dev/null || echo 100)
+    test_first_chunk
+
     for lim in 30 70; do
         got=$(measure "$lim" 6)
         lo=$((lim - 12)); hi=$((lim + 12))
