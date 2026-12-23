@@ -328,7 +328,8 @@ static enum limit_end limit_process(pid_t pid, double limit, int include_childre
             while (node != NULL) {
                 struct list_node *next_node = node->next;
                 struct process *proc = (struct process *)(node->data);
-                if (proc->cpu_usage > minimum_cpu_usage && kill(proc->pid, SIGSTOP) != 0) {
+                // A new process has no usage sample yet. Enforce its first stop slice.
+                if ((proc->cpu_usage < 0 || proc->cpu_usage > minimum_cpu_usage) && kill(proc->pid, SIGSTOP) != 0) {
                     //process is dead, remove it from family
                     if (verbose) {
                         fprintf(stderr, "SIGSTOP failed. Process %d dead!\n", proc->pid);
