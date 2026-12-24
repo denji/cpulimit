@@ -124,7 +124,7 @@ before use. Keying on the start time means a recycled pid is a different target.
 | `snapshot.c` | fixed-point model on random process tables, cycles, allocation failure | `test/unit/snapshot_test.c` |
 | Process table behavior | scripted iterator (deterministic) | `test/unit/group_test.c` |
 | Limiting accuracy, signal handling, S1 | integration tests with real processes | `test/integration/integration_test.sh` |
-| Fixed defects stay fixed | 25 mutants, each must fail a unit test | `tools/mutation.sh` |
+| Fixed defects stay fixed | 27 mutants, each must fail a unit test | `tools/mutation.sh` |
 | Load, leaks over time | fork/exit churn under `-i`, 300 children, RSS flat, valgrind | `test/integration/stress_test.sh` |
 | Test adequacy | line and branch coverage by gcov, including daemon children | `tools/coverage.sh` |
 | Static analysis | `gcc -fanalyzer` (must be silent), clang-tidy, cppcheck, scan-build, CodeQL | `make analyze`, CI |

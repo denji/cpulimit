@@ -33,7 +33,7 @@ are attached to tagged releases (see [CHANGELOG.md](CHANGELOG.md) for the releas
 |---|---|
 | Linux, glibc | CI: x86_64 and arm64, gcc and clang, `-O0`/`-O2`/`-O3`, `-std=gnu99` to `gnu2x` |
 | Linux, musl | CI: x86_64, i386, arm64, armv7, ppc64le, s390x, riscv64 (qemu-user except x86_64) |
-| macOS 26/latest (ARM64) | CI builds and runs the unit tests (not the integration tests); the job does not gate a release |
+| macOS 26, latest (ARM64) | CI builds and runs the unit tests (not the integration tests); the job does not gate a release |
 | FreeBSD 14.1 | CI builds only; the job does not gate a release |
 | OpenBSD 7.9, 8.0 | CI builds with `-Werror` and runs the unit tests. 7.9 passes; 8.0 passed all but one timing bound, since relaxed. The job does not gate a release |
 | NetBSD | shares the OpenBSD code; written from the NetBSD sources and not yet run on NetBSD |

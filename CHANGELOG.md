@@ -7,11 +7,42 @@ documented in `man cpulimit` are the public interface that 1.x keeps stable.
 
 ## [Unreleased]
 
-### CI
-- The macOS job runs on `macos-26` and `macos-latest`, the supported ARM64 runners; `macos-{13,14,15}` is
-  retired and its job never started.
+## [1.0.4] - 2026-12-24
+
+A fix for the first stop slice of a newly found process, a race closed in the lock directory, and
+the macOS CI job on supported runners. Options, exit statuses and log text are unchanged.
+
+Upgrading from 1.0.3: nothing to do. A new target is now throttled from its first chunk, so a
+process that used to run one full chunk before the limit took hold stops sooner.
+
+### Fixed
+- The limit applies from the start. A newly found process has no CPU usage sample yet, and the
+  stop slice skipped it, so a new target ran for one whole chunk (100 ms by default) before the first
+  stop. It is now stopped in its first slice (Ihar Hrachyshka, #6). The decision is the function
+  `should_stop()` in `src/core/limiter.c`, covered by a unit test and two mutants. With `-m`, a
+  brand-new process is stopped in its first slice even if it is idle; the threshold applies from
+  its second slice on, when there is a sample to compare.
+- The per-target lock directory could be swapped for another directory between the ownership
+  check and the creation of the lock file (a time-of-check to time-of-use race, the class CodeQL
+  reports as `cpp/toctou-race-condition`). The directory is now opened once with `O_NOFOLLOW`,
+  checked through that descriptor (a directory, owned by the user, not writable by others), and
+  the lock file is created relative to it with `openat`. A symbolic link in its place is still
+  refused with `EACCES`, as before.
+
+### Changed
+- The macOS CI job runs on `macos-26` and `macos-latest`, the supported ARM64 runners;
+  `macos-13`, `macos-14` and `macos-15` are no longer offered and their jobs never started.
+- Removed an unused measurement of the work slice (two `gettimeofday` calls and a computation whose
+  result was never read). It was also non-monotonic and could overflow a 32-bit `time_t`.
+- The Solaris iterator copies the command line and builds the `/proc` path with `snprintf`
+  instead of `strcpy` and `sprintf`; a cast makes a length conversion in `list.c` explicit. No
+  change in behaviour; the Solaris file was edited without a Solaris host to compile it.
 
 ### Tests
+- `test/unit/limiter_test.c` covers `should_stop()`; `tools/mutants.txt` has two mutants for it
+  (27 in total).
+- `test/integration/integration_test.sh` checks that a new target is stopped within the first
+  chunk (`test_first_chunk`, #6).
 - `test/integration/wrapper_test.sh` (123 checks): cpulimit together with `nice`, `ionice`,
   `taskset`, `chrt`, `env`, `nohup`, `timeout` and `setsid`. A target started under a wrapper is
   limited and keeps its nice value, I/O class, CPU affinity and scheduling policy; command mode
@@ -22,7 +53,7 @@ documented in `man cpulimit` are the public interface that 1.x keeps stable.
   as root with `setpriv`, a limiter as an unprivileged user limits its own user's process, cannot
   raise its priority and refuses another user's process. A wrapper that is missing or not
   permitted is skipped. The shared helpers moved to `test/integration/lib.sh`.
-- Coverage is 90.1 % of lines and 80.9 % of branches (89.6 % and 79.5 % in 1.0.3).
+- Coverage is 90.2 % of lines and 80.7 % of branches (89.6 % and 79.5 % in 1.0.3).
   `tools/coverage.sh` lets processes of another user write their counters.
 
 ## [1.0.3] - 2026-10-28
@@ -192,7 +223,8 @@ First release of the fork after the redesign. Starts from the upstream 0.3.2 cod
 - The release workflow (static musl binaries for seven architectures) had not been run when this
   entry was written.
 
-[Unreleased]: https://github.com/denji/cpulimit/compare/1.0.3...HEAD
+[Unreleased]: https://github.com/denji/cpulimit/compare/1.0.4...HEAD
+[1.0.4]: https://github.com/denji/cpulimit/releases/tag/1.0.4
 [1.0.3]: https://github.com/denji/cpulimit/releases/tag/1.0.3
 [1.0.2]: https://github.com/denji/cpulimit/releases/tag/1.0.2
 [1.0.1]: https://github.com/denji/cpulimit/releases/tag/1.0.1
