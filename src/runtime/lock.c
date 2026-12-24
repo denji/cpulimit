@@ -33,29 +33,45 @@
 #ifndef O_CLOEXEC
 #define O_CLOEXEC 0
 #endif
+#ifndef O_DIRECTORY
+#define O_DIRECTORY 0
+#endif
 #ifndef O_NOFOLLOW
 #define O_NOFOLLOW 0
 #endif
 
 /*
- * Make sure dir is a directory that only we can write to. It may already exist (and
- * then it must be ours: another user must not be able to substitute a lock file), so
- * a pre-existing directory owned by someone else, or writable by others, is refused.
+ * Open dir as a directory that only we can write to, and return a descriptor for it. It may
+ * already exist (and then it must be ours: another user must not be able to substitute a lock
+ * file), so a pre-existing directory owned by someone else, or writable by others, is refused.
+ *
+ * The checks are made on the open descriptor and the lock file is later created relative to it
+ * (openat), so the directory cannot be swapped for another one between the check and the use.
  */
-static int ensure_private_dir(const char *dir) {
+static int open_private_dir(const char *dir) {
     struct stat st;
+    int fd;
     if (mkdir(dir, 0700) != 0 && errno != EEXIST) {
         return -1;
     }
-    /* lstat: a symbolic link planted in place of the directory must not be followed */
-    if (lstat(dir, &st) != 0) {
+    /* O_NOFOLLOW: a symbolic link planted in place of the directory is not followed */
+    fd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) {
+        if (errno == ELOOP || errno == ENOTDIR) {
+            errno = EACCES;
+        }
         return -1;
     }
-    if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+#if !O_CLOEXEC
+    (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
+#endif
+    if (fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() ||
+        (st.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+        close(fd);
         errno = EACCES;
         return -1;
     }
-    return 0;
+    return fd;
 }
 
 static int resolve_rundir(const char *rundir, char *out, size_t size) {
@@ -84,23 +100,30 @@ static int resolve_rundir(const char *rundir, char *out, size_t size) {
 
 enum lock_result target_lock_acquire(pid_t pid, int64_t starttime, const char *rundir, int *fd_out, pid_t *holder) {
     char dir[PATH_MAX];
-    char path[PATH_MAX + 64];
+    char name[64];
     struct flock fl;
-    int fd, n;
+    int dirfd, fd, n;
     if (resolve_rundir(rundir, dir, sizeof(dir)) != 0) {
         errno = ENAMETOOLONG;
         return LOCK_ERROR;
     }
-    if (ensure_private_dir(dir) != 0) {
+    dirfd = open_private_dir(dir);
+    if (dirfd < 0) {
         return LOCK_ERROR;
     }
-    n = snprintf(path, sizeof(path), "%s/%ld-%lld.lock", dir, (long)pid, (long long)starttime);
-    if (n <= 0 || (size_t)n >= sizeof(path)) {
+    n = snprintf(name, sizeof(name), "%ld-%lld.lock", (long)pid, (long long)starttime);
+    if (n <= 0 || (size_t)n >= sizeof(name)) {
+        close(dirfd);
         errno = ENAMETOOLONG;
         return LOCK_ERROR;
     }
     /* O_NOFOLLOW: never write through a symbolic link, even inside our own directory */
-    fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    fd = openat(dirfd, name, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    {
+        int saved = errno;
+        close(dirfd);
+        errno = saved;
+    }
     if (fd < 0) {
         return LOCK_ERROR;
     }
