@@ -120,11 +120,6 @@ static void release_all(struct process_group *pg) {
     }
 }
 
-//return t1-t2 in microseconds (no overflow checks, so better watch out!)
-static inline unsigned long timediff(const struct timeval *t1, const struct timeval *t2) {
-    return (t1->tv_sec - t2->tv_sec) * 1000000 + (t1->tv_usec - t2->tv_usec);
-}
-
 static void usage_and_exit(FILE *stream, int ncpu, int exit_code) {
     cli_usage(stream, program_name, ncpu);
     exit(exit_code);
@@ -204,16 +199,8 @@ static enum limit_end limit_process(pid_t pid, double limit, int include_childre
                                     int chunk_size) {
     //slices of the slot: in which the process is allowed to run / is stopped
     struct slices slice;
-    //when the last work slice has started
-    struct timeval startwork;
-    //when the last work slice has finished
-    struct timeval endwork;
     //initialization
     memset(&slice, 0, sizeof(struct slices));
-    memset(&startwork, 0, sizeof(struct timeval));
-    memset(&endwork, 0, sizeof(struct timeval));
-    //last working time in microseconds
-    unsigned long workingtime = 0;
     //generic list item
     struct list_node *node;
     //counter
@@ -307,16 +294,7 @@ static enum limit_end limit_process(pid_t pid, double limit, int include_childre
         }
 
         //now processes are free to run (same working slice for all)
-        gettimeofday(&startwork, NULL);
         wait_ns(slice.work_ns, &wait_mask);
-        gettimeofday(&endwork, NULL);
-        workingtime = timediff(&endwork, &startwork);
-
-        long delay = workingtime - slice.work_ns / 1000;
-        if (c > 0 && delay > 10000) {
-            //delay is too much! signal to user?
-            //fprintf(stderr, "%d %ld us\n", c, delay);
-        }
         if (stop_signal) {
             end = LIMIT_SIGNALLED;
             break;
@@ -328,8 +306,8 @@ static enum limit_end limit_process(pid_t pid, double limit, int include_childre
             while (node != NULL) {
                 struct list_node *next_node = node->next;
                 struct process *proc = (struct process *)(node->data);
-                // A new process has no usage sample yet. Enforce its first stop slice.
-                if ((proc->cpu_usage < 0 || proc->cpu_usage > minimum_cpu_usage) && kill(proc->pid, SIGSTOP) != 0) {
+                // A new process has no usage sample yet; should_stop() enforces its first stop slice.
+                if (should_stop(proc->cpu_usage, minimum_cpu_usage) && kill(proc->pid, SIGSTOP) != 0) {
                     //process is dead, remove it from family
                     if (verbose) {
                         fprintf(stderr, "SIGSTOP failed. Process %d dead!\n", proc->pid);
@@ -375,7 +353,7 @@ static void run_command(const struct cli_config *cfg, char **argv, int argc, dou
     //executable file
     const char *cmd = argv[cfg->command_start];
     //command line arguments
-    char **cmd_args = (char **)malloc((argc - cfg->command_start + 1) * sizeof(char *));
+    char **cmd_args = (char **)malloc((size_t)(argc - cfg->command_start + 1) * sizeof(char *));
     if (cmd_args == NULL) {
         exit(2);
     }

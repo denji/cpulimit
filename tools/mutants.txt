@@ -24,3 +24,5 @@ snapshot: binary search lands one edge late | src/platform/snapshot.c | s|lo = m
 snapshot: target 0 does not select all | src/platform/snapshot.c | s|r->selected = (target == 0 \|\| r->pid == target);|r->selected = (r->pid == target);|
 snapshot: children selected without include_children | src/platform/snapshot.c | s|if (target == 0 \|\| !include_children \|\| n == 0) {|if (target == 0 \|\| n == 0) {|
 snapshot: queue allocation unchecked | src/platform/snapshot.c | s|if (edges == NULL \|\| queue == NULL) {|if (edges == NULL) {|
+limiter: process without a sample is not stopped | src/core/limiter.c | s|return cpu_usage < 0 \|\| cpu_usage > minimum;|return cpu_usage > minimum;|
+limiter: -m threshold is inclusive | src/core/limiter.c | s|cpu_usage > minimum;|cpu_usage >= minimum;|

@@ -48,4 +48,15 @@ struct slices {
  */
 void compute_slices(double limit, double pcpu, double prev_rate, long chunk_us, struct slices *out);
 
+/*
+ * Whether a process is stopped in the stop slice.
+ *
+ *   cpu_usage  smoothed CPU use of the process; a negative value means "no sample yet"
+ *   minimum    the -m threshold: processes using less than this are left running
+ *
+ * A process without a sample is always stopped, so its first stop slice is enforced instead of
+ * letting a new target run a whole chunk. Otherwise it is stopped when it uses more than `minimum`.
+ */
+int should_stop(double cpu_usage, double minimum);
+
 #endif

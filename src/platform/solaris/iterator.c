@@ -37,7 +37,7 @@ static int read_process_info(pid_t pid, struct process *p) {
     char statfile[32];
 
     p->pid = pid;
-    sprintf(statfile, "/proc/%ld/psinfo", (long)pid);
+    snprintf(statfile, sizeof(statfile), "/proc/%ld/psinfo", (long)pid);
     FILE *fd = fopen(statfile, "r");
     if (!fd) {
         return -1;
@@ -51,7 +51,7 @@ static int read_process_info(pid_t pid, struct process *p) {
     p->ppid = psinfo.pr_ppid;
     p->cputime = psinfo.pr_time.tv_sec * 1.0e03 + psinfo.pr_time.tv_nsec / 1.0e06;
     p->starttime = psinfo.pr_start.tv_sec * 1.0e03 + psinfo.pr_start.tv_nsec / 1.0e06;
-    strcpy(p->command, psinfo.pr_psargs);
+    snprintf(p->command, sizeof(p->command), "%s", psinfo.pr_psargs);
 
     /**
      * per proc(4):
@@ -69,7 +69,7 @@ static pid_t getppid_of(pid_t pid) {
     psinfo_t psinfo;
     char statfile[32];
 
-    sprintf(statfile, "/proc/%ld/psinfo", (long)pid);
+    snprintf(statfile, sizeof(statfile), "/proc/%ld/psinfo", (long)pid);
     FILE *fd = fopen(statfile, "r");
     if (!fd) {
         return -1;

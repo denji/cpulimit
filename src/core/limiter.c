@@ -52,3 +52,7 @@ void compute_slices(double limit, double pcpu, double prev_rate, long chunk_us, 
     out->stop_ns = chunk_ns - out->work_ns;
     out->rate = rate;
 }
+
+int should_stop(double cpu_usage, double minimum) {
+    return cpu_usage < 0 || cpu_usage > minimum;
+}

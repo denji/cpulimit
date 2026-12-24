@@ -187,6 +187,21 @@ static void test_first_cycle(void) {
     CHECK(s.work_ns == 1000000000LL && s.stop_ns == 0);
 }
 
+static void test_should_stop(void) {
+    /* no sample yet (-1): the first stop slice is enforced, with or without -m */
+    CHECK(should_stop(-1, 0));
+    CHECK(should_stop(-1, 0.05));
+    CHECK(should_stop(-1, 1000));
+    /* measured: stopped above the -m threshold, left running at or below it */
+    CHECK(should_stop(0.5, 0));
+    CHECK(should_stop(0.06, 0.05));
+    CHECK(!should_stop(0.05, 0.05));
+    CHECK(!should_stop(0.01, 0.05));
+    /* an idle process is stopped only when -m is 0 and it used something */
+    CHECK(!should_stop(0, 0));
+    CHECK(should_stop(1e-9, 0));
+}
+
 int main(void) {
     test_invariants();
     test_no_fp_exceptions();
@@ -194,5 +209,6 @@ int main(void) {
     test_direction();
     test_first_cycle();
     test_nan_inputs();
+    test_should_stop();
     return 0;
 }
