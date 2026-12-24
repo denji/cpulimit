@@ -20,6 +20,13 @@
 </div></header>
 <div class="wrap docs"><nav class="side" aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install</a></li><li><a href="usage.html">Usage</a></li></ul><h2>Reference</h2><ul><li><a href="how-it-works.html">How it works</a></li><li><a href="platforms.html">Platforms</a></li><li><a href="verification.html">Verification</a></li><li><a href="faq.html">FAQ and troubleshooting</a></li></ul><h2>Project</h2><ul><li><a href="upgrading.html" aria-current="page">Upgrading</a></li><li><a href="releases.html">Releases</a></li><li><a href="contributing.html">Contributing</a></li></ul></nav><main id="main"><article class="doc"><h1>Upgrading</h1><p class="lead">Log lines, exit statuses and the options <code>-p -e -l -c -i -m -v -z</code> are unchanged from the original, so existing scripts keep working. These are the differences a script or an operator can notice.</p>
 
+<h2 id="from-1-0-3">From 1.0.3 to 1.0.4</h2>
+<ul>
+  <li>Nothing to change. Options, exit statuses and log text are the same.</li>
+  <li>A target that cpulimit has just found is stopped in its first slice. Before, it ran one whole chunk (100 ms by default) before the limit took hold. With <code>-m</code>, a brand-new process is stopped in its first slice even if it is idle; the threshold applies from the second slice on.</li>
+  <li>The lock directory is now checked and used through one open descriptor. A directory that is not yours, is writable by others or is a symbolic link is refused as before.</li>
+</ul>
+
 <h2 id="from-1-0-2">From 1.0.2 to 1.0.3</h2>
 <ul>
   <li>Nothing to change. Options, exit statuses and log text are the same, and the controller is the same.</li>
@@ -45,9 +52,9 @@
 <div class="cp"><pre><code>cpulimit -V                                 <span class="c"># version</span>
 cpulimit -l 50 -- sh -c 'exit 7'; echo $?   <span class="c"># 7: the command's status is passed through</span>
 cpulimit -l 5x -p 1234 ; echo $?            <span class="c"># 1: strict option parsing</span></code></pre></div>
-<nav class="pager" aria-label="Previous and next page"><a rel="prev" href="faq.html"><small>Previous</small>FAQ and troubleshooting</a><a rel="next" href="releases.html"><small>Next</small>Releases</a></nav></article><nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#from-1-0-2">From 1.0.2 to 1.0.3</a></li><li><a href="#from-original">From the original cpulimit (0.2.x, 0.3.2)</a></li><li><a href="#check">Checking an upgrade</a></li></ul></nav></main></div>
+<nav class="pager" aria-label="Previous and next page"><a rel="prev" href="faq.html"><small>Previous</small>FAQ and troubleshooting</a><a rel="next" href="releases.html"><small>Next</small>Releases</a></nav></article><nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#from-1-0-3">From 1.0.3 to 1.0.4</a></li><li><a href="#from-1-0-2">From 1.0.2 to 1.0.3</a></li><li><a href="#from-original">From the original cpulimit (0.2.x, 0.3.2)</a></li><li><a href="#check">Checking an upgrade</a></li></ul></nav></main></div>
 <footer><div class="wrap">
-  <p>cpulimit 1.0.3 · GPL-2.0-or-later · <a href="https://github.com/denji/cpulimit/blob/master/CHANGELOG.md">changelog</a> · <a href="https://github.com/denji/cpulimit/issues">report a problem</a>. Page <a href="https://github.com/denji/cpulimit/blob/gh-pages/content/upgrading.html">source</a>.</p>
+  <p>cpulimit 1.0.4 · GPL-2.0-or-later · <a href="https://github.com/denji/cpulimit/blob/master/CHANGELOG.md">changelog</a> · <a href="https://github.com/denji/cpulimit/issues">report a problem</a>. Page <a href="https://github.com/denji/cpulimit/blob/gh-pages/content/upgrading.html">source</a>.</p>
   <p>Originally by Angelo Marletta; this fork is maintained at <a href="https://github.com/denji/cpulimit">denji/cpulimit</a>. Contributors: <a href="https://github.com/denji/cpulimit/blob/master/AUTHORS">AUTHORS</a>. The site is built from <code>content/</code>, <code>site.json</code> and <code>data/results.json</code> by <code>tools/build.py</code>.</p>
 </div></footer>
 <script src="site.js" defer></script>

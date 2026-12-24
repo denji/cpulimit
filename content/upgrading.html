@@ -1,6 +1,13 @@
 <!--meta title="Upgrading" desc="What changes when moving to this cpulimit from the original 0.2.x or 0.3.2, or from an earlier 1.x release." section="Project" order="10" -->
 <p class="lead">Log lines, exit statuses and the options <code>-p -e -l -c -i -m -v -z</code> are unchanged from the original, so existing scripts keep working. These are the differences a script or an operator can notice.</p>
 
+<h2 id="from-1-0-3">From 1.0.3 to 1.0.4</h2>
+<ul>
+  <li>Nothing to change. Options, exit statuses and log text are the same.</li>
+  <li>A target that cpulimit has just found is stopped in its first slice. Before, it ran one whole chunk (100 ms by default) before the limit took hold. With <code>-m</code>, a brand-new process is stopped in its first slice even if it is idle; the threshold applies from the second slice on.</li>
+  <li>The lock directory is now checked and used through one open descriptor. A directory that is not yours, is writable by others or is a symbolic link is refused as before.</li>
+</ul>
+
 <h2 id="from-1-0-2">From 1.0.2 to 1.0.3</h2>
 <ul>
   <li>Nothing to change. Options, exit statuses and log text are the same, and the controller is the same.</li>

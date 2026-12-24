@@ -2,7 +2,7 @@
   "name": "cpulimit",
   "url": "https://denji.github.io/cpulimit",
   "repo": "https://github.com/denji/cpulimit",
-  "version": "1.0.3",
-  "date": "2026-10-28",
-  "mutants": 25
+  "version": "1.0.4",
+  "date": "2026-12-24",
+  "mutants": 27
 }

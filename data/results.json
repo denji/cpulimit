@@ -44,7 +44,7 @@
     ]
   },
   "coverage": {
-    "source": "tools/coverage.sh (gcov), 2026-10-29, make coverage on 1.0.3 including daemon children",
+    "source": "tools/coverage.sh (gcov), 2026-12-24, make coverage on 1.0.4 including daemon children",
     "gate_lines": 85,
     "files": [
       {
@@ -84,8 +84,8 @@
       },
       {
         "name": "core/limiter.c",
-        "lines": 88.9,
-        "branches": 83.3
+        "lines": 90.0,
+        "branches": 87.5
       },
       {
         "name": "platform/iterator.c",
@@ -94,12 +94,12 @@
       },
       {
         "name": "runtime/lock.c",
-        "lines": 84.5,
-        "branches": 67.7
+        "lines": 86.8,
+        "branches": 66.2
       },
       {
         "name": "main.c",
-        "lines": 82.5,
+        "lines": 82.0,
         "branches": 74.3
       },
       {
@@ -108,7 +108,7 @@
         "branches": 55.3
       }
     ],
-    "total_lines": 90.1,
-    "total_branches": 80.9
+    "total_lines": 90.2,
+    "total_branches": 80.7
   }
 }

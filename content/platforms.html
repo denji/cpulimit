@@ -6,7 +6,7 @@
   <tr><th>Platform</th><th>Status</th><th>Evidence</th></tr>
   <tr><td>Linux, glibc</td><td><span class="tag ok">tested</span></td><td>CI on x86_64 and arm64; gcc and clang; <code>-O0</code>, <code>-O2</code>, <code>-O3</code>; <code>-std=gnu99</code> to <code>gnu2x</code>; sanitizers, valgrind, fuzzing, stress</td></tr>
   <tr><td>Linux, musl</td><td><span class="tag ok">CI</span></td><td>x86_64, i386, arm64, armv7, ppc64le, s390x, riscv64 (qemu-user except x86_64, which fakes parts of <code>/proc</code>)</td></tr>
-  <tr><td>macOS 14, 15</td><td><span class="tag w">unit tests</span></td><td>CI builds and runs the unit tests, not the integration tests. The job does not gate a release.</td></tr>
+  <tr><td>macOS 26, latest (ARM64)</td><td><span class="tag w">unit tests</span></td><td>CI builds and runs the unit tests, not the integration tests. The job does not gate a release.</td></tr>
   <tr><td>OpenBSD 7.9, 8.0</td><td><span class="tag w">unit tests</span></td><td>CI builds with <code>-Werror</code> and runs the unit tests and the command-mode tests in a VM. 7.9 passes; on 8.0 one timing bound failed once and was relaxed, so 8.0 is not yet confirmed with the final code. Does not gate a release.</td></tr>
   <tr><td>FreeBSD 14, 15</td><td><span class="tag w">builds</span></td><td>CI builds on 14.1; the <code>vm</code> workflow (manual and weekly) builds and tests 14.5 and 15.1. The iterator was reworked in 1.0.3 and has not been run on FreeBSD since.</td></tr>
   <tr><td>NetBSD 10, 11</td><td><span class="tag w">not yet run</span></td><td>Written from the NetBSD sources, sharing code with OpenBSD. Some facts (zombie status value, the clock rate source) are assumptions until the first run.</td></tr>
