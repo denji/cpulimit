@@ -26,3 +26,5 @@ snapshot: children selected without include_children | src/platform/snapshot.c |
 snapshot: queue allocation unchecked | src/platform/snapshot.c | s|if (edges == NULL \|\| queue == NULL) {|if (edges == NULL) {|
 limiter: process without a sample is not stopped | src/core/limiter.c | s|return cpu_usage < 0 \|\| cpu_usage > minimum;|return cpu_usage > minimum;|
 limiter: -m threshold is inclusive | src/core/limiter.c | s|cpu_usage > minimum;|cpu_usage >= minimum;|
+lock: group/world-writable directory accepted | src/runtime/lock.c | s|return (st.st_mode \& (S_IWGRP \| S_IWOTH)) == 0;|return 1;|
+lock: symbolic link followed in the XDG base | src/runtime/lock.c | s|O_RDONLY \| O_DIRECTORY \| O_NOFOLLOW \| O_CLOEXEC|O_RDONLY \| O_DIRECTORY \| O_CLOEXEC|

@@ -21,7 +21,6 @@
 
 #include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,21 +40,30 @@
 #endif
 
 /*
- * Open dir as a directory that only we can write to, and return a descriptor for it. It may
- * already exist (and then it must be ours: another user must not be able to substitute a lock
- * file), so a pre-existing directory owned by someone else, or writable by others, is refused.
- *
- * The checks are made on the open descriptor and the lock file is later created relative to it
- * (openat), so the directory cannot be swapped for another one between the check and the use.
+ * A directory is acceptable when it is a directory, ours, and not writable by group or others:
+ * another user must not be able to substitute a lock file. The test is made on an open
+ * descriptor, so what was checked is what is used.
  */
-static int open_private_dir(const char *dir) {
+static int private_dir_ok(int fd) {
     struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != geteuid()) {
+        return 0;
+    }
+    return (st.st_mode & (S_IWGRP | S_IWOTH)) == 0;
+}
+
+/*
+ * Open the directory `name` below `parent` (a descriptor, or AT_FDCWD for a path) and return a
+ * descriptor for it, creating it with mode 0700 when `create` is set. A symbolic link in its
+ * place is not followed. A pre-existing directory that fails private_dir_ok() is refused with
+ * EACCES.
+ */
+static int open_dir_at(int parent, const char *name, int create) {
     int fd;
-    if (mkdir(dir, 0700) != 0 && errno != EEXIST) {
+    if (create && mkdirat(parent, name, 0700) != 0 && errno != EEXIST) {
         return -1;
     }
-    /* O_NOFOLLOW: a symbolic link planted in place of the directory is not followed */
-    fd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    fd = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0) {
         if (errno == ELOOP || errno == ENOTDIR) {
             errno = EACCES;
@@ -65,8 +73,7 @@ static int open_private_dir(const char *dir) {
 #if !O_CLOEXEC
     (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
 #endif
-    if (fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() ||
-        (st.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+    if (!private_dir_ok(fd)) {
         close(fd);
         errno = EACCES;
         return -1;
@@ -74,40 +81,47 @@ static int open_private_dir(const char *dir) {
     return fd;
 }
 
-static int resolve_rundir(const char *rundir, char *out, size_t size) {
+/*
+ * The directory for the lock files, as a descriptor. `rundir` is used as given when it is not
+ * NULL. Otherwise $XDG_RUNTIME_DIR/cpulimit, when XDG_RUNTIME_DIR is an absolute path to a
+ * directory that is ours and private (it is created by the login system, and is opened here
+ * once, without following a symbolic link, so that cpulimit/ is created inside that very
+ * directory); else /tmp/cpulimit-<euid>.
+ *
+ * The environment variable is ignored when the real and effective user differ, so a privileged
+ * cpulimit never takes a location from the environment of the user who started it.
+ */
+static int open_lock_dir(const char *rundir) {
     const char *xdg;
+    char tmp[64];
     int n;
     if (rundir != NULL) {
-        n = snprintf(out, size, "%s", rundir);
-        return (n > 0 && (size_t)n < size) ? 0 : -1;
+        return open_dir_at(AT_FDCWD, rundir, 1);
     }
-    xdg = getenv("XDG_RUNTIME_DIR");
+    xdg = getuid() == geteuid() ? getenv("XDG_RUNTIME_DIR") : NULL;
     if (xdg != NULL && xdg[0] == '/') {
-        char base[PATH_MAX];
-        struct stat st;
-        /* the base must already exist and be ours: it is created by the login system */
-        if (stat(xdg, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == geteuid()) {
-            n = snprintf(base, sizeof(base), "%s/cpulimit", xdg);
-            if (n > 0 && (size_t)n < sizeof(base) && (size_t)n < size) {
-                memcpy(out, base, (size_t)n + 1);
-                return 0;
-            }
+        int base = open_dir_at(AT_FDCWD, xdg, 0);
+        if (base >= 0) {
+            int fd = open_dir_at(base, "cpulimit", 1);
+            int saved = errno;
+            close(base);
+            errno = saved;
+            return fd;
         }
     }
-    n = snprintf(out, size, "/tmp/cpulimit-%lu", (unsigned long)geteuid());
-    return (n > 0 && (size_t)n < size) ? 0 : -1;
+    n = snprintf(tmp, sizeof(tmp), "/tmp/cpulimit-%lu", (unsigned long)geteuid());
+    if (n <= 0 || (size_t)n >= sizeof(tmp)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    return open_dir_at(AT_FDCWD, tmp, 1);
 }
 
 enum lock_result target_lock_acquire(pid_t pid, int64_t starttime, const char *rundir, int *fd_out, pid_t *holder) {
-    char dir[PATH_MAX];
     char name[64];
     struct flock fl;
     int dirfd, fd, n;
-    if (resolve_rundir(rundir, dir, sizeof(dir)) != 0) {
-        errno = ENAMETOOLONG;
-        return LOCK_ERROR;
-    }
-    dirfd = open_private_dir(dir);
+    dirfd = open_lock_dir(rundir);
     if (dirfd < 0) {
         return LOCK_ERROR;
     }

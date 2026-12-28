@@ -182,6 +182,50 @@ static void test_directory_hardening(void) {
     }
 }
 
+/*
+ * With a real user different from the effective one (a privileged or setuid cpulimit), the
+ * environment must not choose where the lock goes. Needs root to change the effective user.
+ */
+static void test_environment_ignored_when_privileged(void) {
+    char xdg[512], base[512];
+    pid_t child;
+    int status = 0;
+    if (geteuid() != 0) {
+        printf("  skipped: needs root\n");
+        return;
+    }
+    path_in_base(xdg, sizeof(xdg), "xdg-priv");
+    CHECK(mkdir(xdg, 0700) == 0 && chown(xdg, 65534, 65534) == 0);
+    snprintf(base, sizeof(base), "%s", xdg);
+    *strrchr(base, '/') = '\0';
+    CHECK(chmod(base, 0711) == 0);
+    child = fork();
+    CHECK(child >= 0);
+    if (child == 0) {
+        int fd = -1;
+        char expect[128], below[640];
+        if (seteuid(65534) != 0) {
+            _exit(77);
+        }
+        setenv("XDG_RUNTIME_DIR", xdg, 1);
+        snprintf(expect, sizeof(expect), "/tmp/cpulimit-65534/34-2.lock");
+        snprintf(below, sizeof(below), "%s/cpulimit", xdg);
+        if (target_lock_acquire(34, 2, NULL, &fd, NULL) != LOCK_ACQUIRED) {
+            _exit(1);
+        }
+        target_lock_release(fd);
+        status = access(expect, F_OK) == 0 && access(below, F_OK) != 0;
+        (void)unlink(expect);
+        _exit(status ? 0 : 2);
+    }
+    CHECK(waitpid(child, &status, 0) == child);
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 77) {
+        printf("  skipped: cannot change the effective user\n");
+    } else {
+        CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
+}
+
 static void test_default_directory(void) {
     int fd = -1;
     char xdg[512];
@@ -196,6 +240,27 @@ static void test_default_directory(void) {
         char expect[600];
         snprintf(expect, sizeof(expect), "%s/cpulimit/31-2.lock", xdg);
         CHECK(access(expect, F_OK) == 0);
+    }
+    /* an XDG_RUNTIME_DIR that others can write to, or that is a symbolic link, is not trusted:
+     * the lock goes to /tmp/cpulimit-<uid> and nothing is created below it */
+    {
+        char loose[512], link[512], fallback[128], inside[640];
+        snprintf(fallback, sizeof(fallback), "/tmp/cpulimit-%lu/33-2.lock", (unsigned long)geteuid());
+        path_in_base(loose, sizeof(loose), "xdg-loose");
+        CHECK(mkdir(loose, 0700) == 0 && chmod(loose, 0777) == 0);
+        CHECK(setenv("XDG_RUNTIME_DIR", loose, 1) == 0);
+        CHECK(target_lock_acquire(33, 2, NULL, &fd, NULL) == LOCK_ACQUIRED);
+        target_lock_release(fd);
+        snprintf(inside, sizeof(inside), "%s/cpulimit", loose);
+        CHECK(access(fallback, F_OK) == 0 && access(inside, F_OK) != 0);
+        (void)unlink(fallback);
+        path_in_base(link, sizeof(link), "xdg-link");
+        CHECK(symlink(xdg, link) == 0);
+        CHECK(setenv("XDG_RUNTIME_DIR", link, 1) == 0);
+        CHECK(target_lock_acquire(33, 2, NULL, &fd, NULL) == LOCK_ACQUIRED);
+        target_lock_release(fd);
+        CHECK(access(fallback, F_OK) == 0);
+        (void)unlink(fallback);
     }
     CHECK(setenv("XDG_RUNTIME_DIR", "relative/path", 1) == 0); /* ignored: must be absolute */
     CHECK(target_lock_acquire(32, 2, NULL, &fd, NULL) == LOCK_ACQUIRED);
@@ -220,6 +285,7 @@ int main(void) {
     test_release_and_reacquire();
     test_directory_hardening();
     test_default_directory();
+    test_environment_ignored_when_privileged();
     rmtree();
     return 0;
 }
