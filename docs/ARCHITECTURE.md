@@ -110,8 +110,11 @@ Two limiters on one target fight each other (each one's `SIGCONT` undoes the
 other's `SIGSTOP`). A limiter takes an exclusive `fcntl` record lock on
 `<rundir>/<pid>-<starttime>.lock`. The kernel drops the lock when the holder
 dies, so there are no stale locks. `rundir` is `$XDG_RUNTIME_DIR/cpulimit` or
-`/tmp/cpulimit-<uid>`, created `0700` and verified (owner, mode, not a symlink)
-before use. Keying on the start time means a recycled pid is a different target.
+`/tmp/cpulimit-<uid>`, created `0700`, opened once without following a symlink and verified
+through that descriptor (owner, not writable by others); the lock file is created relative to
+it (`openat`), so the directory cannot be swapped between the check and the use. An
+`XDG_RUNTIME_DIR` that fails the same check, or that the real and effective user disagree
+about, is skipped. Keying on the start time means a recycled pid is a different target.
 
 ## 8. Verification
 
@@ -124,7 +127,7 @@ before use. Keying on the start time means a recycled pid is a different target.
 | `snapshot.c` | fixed-point model on random process tables, cycles, allocation failure | `test/unit/snapshot_test.c` |
 | Process table behavior | scripted iterator (deterministic) | `test/unit/group_test.c` |
 | Limiting accuracy, signal handling, S1 | integration tests with real processes | `test/integration/integration_test.sh` |
-| Fixed defects stay fixed | 27 mutants, each must fail a unit test | `tools/mutation.sh` |
+| Fixed defects stay fixed | 29 mutants, each must fail a unit test | `tools/mutation.sh` |
 | Load, leaks over time | fork/exit churn under `-i`, 300 children, RSS flat, valgrind | `test/integration/stress_test.sh` |
 | Test adequacy | line and branch coverage by gcov, including daemon children | `tools/coverage.sh` |
 | Static analysis | `gcc -fanalyzer` (must be silent), clang-tidy, cppcheck, scan-build, CodeQL | `make analyze`, CI |

@@ -7,6 +7,23 @@ documented in `man cpulimit` are the public interface that 1.x keeps stable.
 
 ## [Unreleased]
 
+### Security
+- The base directory in `XDG_RUNTIME_DIR` is now opened once without following symbolic links and
+  checked through the descriptor (a directory, owned by the user, not writable by group or others);
+  `cpulimit/` is created inside that very directory. Before, the base was checked with `stat()`
+  and used by path afterwards, and it was not checked for write permission. A base that does not
+  pass is skipped and the lock goes to `/tmp/cpulimit-<uid>`, as for a relative or unset variable.
+  The variable is ignored when the real and effective user differ. Reported by CodeQL as
+  `cpp/path-injection`.
+- `SECURITY.md`: how to report a vulnerability, and the trust model (command mode runs the
+  caller's command, there is no setuid use, how the lock directory and the environment are
+  treated).
+
+### Tests
+- `lock_test` covers an `XDG_RUNTIME_DIR` that is writable by others or is a symbolic link (both
+  rejected), and, when run as root, a real/effective user mismatch. `tools/mutants.txt` has two
+  more mutants (29 in total).
+
 ## [1.0.4] - 2026-12-24
 
 A fix for the first stop slice of a newly found process, a race closed in the lock directory, and
