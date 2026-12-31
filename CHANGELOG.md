@@ -7,6 +7,28 @@ documented in `man cpulimit` are the public interface that 1.x keeps stable.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-29
+
+The exit statuses of command mode follow the shell's conventions, and a command no longer outlives
+its limiter. These change documented statuses, so this is a major release; options, log text and
+`-p`/`-e` mode are as before. See [docs/UPGRADING.md](docs/UPGRADING.md#from-1x-to-20).
+
+### Changed (incompatible)
+- Command mode exits with `128+N` when signal `N` killed the command (was the raw wait status, so a
+  `SIGKILL` gave 9, the same as `exit 9`), 127 when the command does not exist and 126 when it
+  exists but cannot be run (both were 255).
+- A stop signal (`SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT`) sent to cpulimit in command mode is passed
+  on to the command, which is let continue and given two seconds to end. cpulimit then exits with the
+  command's status, or `128+N` if it is still running. Before, the command was left running with no
+  limit and cpulimit exited 0. `SIGINT`, `SIGQUIT` and `SIGHUP` are not passed on when stdin is a
+  terminal that cpulimit is in the foreground of, since the terminal has already sent them to the
+  command. `-p` and `-e` mode are unchanged.
+
+### Fixed
+- Init is never a target by name: `-e` skips process 1, as `-p 1` was already refused.
+- The command's signal handlers are reset before `exec`, so a signal that arrives between `fork` and
+  `exec` has its default effect and is no longer swallowed by cpulimit's own handler.
+
 ### Security
 - The base directory in `XDG_RUNTIME_DIR` is now opened once without following symbolic links and
   checked through the descriptor (a directory, owned by the user, not writable by group or others);
@@ -19,10 +41,20 @@ documented in `man cpulimit` are the public interface that 1.x keeps stable.
   caller's command, there is no setuid use, how the lock directory and the environment are
   treated).
 
+### Release
+- The release workflow builds a universal macOS binary (arm64 and x86_64, joined with `lipo`, signed
+  ad hoc, with a `.sha256` file). It is not notarized. The job has not run yet: rehearse it with
+  `workflow_dispatch` before tagging.
+- The static Linux binaries are built with `-Os`, `--gc-sections` and no unwind tables (smaller).
+- `-D_FILE_OFFSET_BITS=64` on every platform, and `-D_TIME_BITS=64` on Linux, for 32-bit builds.
+
 ### Tests
 - `lock_test` covers an `XDG_RUNTIME_DIR` that is writable by others or is a symbolic link (both
   rejected), and, when run as root, a real/effective user mismatch. `tools/mutants.txt` has two
-  more mutants (29 in total).
+  more mutants.
+- Integration: the statuses above, `SIGHUP` and `SIGTERM` passed on to the command, a 400-character
+  command path in command mode and with `-e`. The wrapper test expects 143 after `SIGTERM`.
+- Unit: `-e` never finds process 1, with a mutant (30 mutants in total).
 
 ## [1.0.4] - 2026-12-24
 
@@ -240,7 +272,8 @@ First release of the fork after the redesign. Starts from the upstream 0.3.2 cod
 - The release workflow (static musl binaries for seven architectures) had not been run when this
   entry was written.
 
-[Unreleased]: https://github.com/denji/cpulimit/compare/1.0.4...HEAD
+[Unreleased]: https://github.com/denji/cpulimit/compare/2.0.0...HEAD
+[2.0.0]: https://github.com/denji/cpulimit/releases/tag/2.0.0
 [1.0.4]: https://github.com/denji/cpulimit/releases/tag/1.0.4
 [1.0.3]: https://github.com/denji/cpulimit/releases/tag/1.0.3
 [1.0.2]: https://github.com/denji/cpulimit/releases/tag/1.0.2

@@ -27,7 +27,9 @@ make check                         # unit, CLI and integration tests
 GNU make is required (`gmake` on the BSDs and illumos). The build is non-recursive, keeps objects in
 `build/`, rebuilds when flags change, and never overrides your `CFLAGS`. `make install` does not
 call `sudo`. Prebuilt static musl binaries (x86_64, aarch64, armv7, i686, ppc64le, s390x, riscv64)
-are attached to tagged releases (see [CHANGELOG.md](CHANGELOG.md) for the release status).
+and a universal macOS binary (arm64 and x86_64, signed ad hoc, not notarized: after a download in a
+browser run `xattr -d com.apple.quarantine cpulimit-macos-universal`) are attached to tagged
+releases, each with a `.sha256` file (see [CHANGELOG.md](CHANGELOG.md) for the release status).
 
 | Platform | Status |
 |---|---|
@@ -67,13 +69,15 @@ TARGET is exactly one of:  -p PID | -e NAME_OR_PATH | COMMAND [ARGS]
 `man cpulimit` has the details: exit statuses, signals, lock files. A few behaviors worth knowing:
 
 * **Command mode is one process.** `cpulimit -l 50 cmd` forks the command and runs the control
-  loop itself; the exit status is the command's. Earlier versions left a separate limiter process
-  that could outlive its parent.
+  loop itself; the exit status is the command's (`128+N` if a signal `N` killed it, 127 if it does
+  not exist, 126 if it cannot be run). Earlier versions left a separate limiter process that could
+  outlive its parent.
 * **One limiter per target.** A second `cpulimit` on the same process is refused (exit 1) with the
   pid of the first, because two limiters undo each other's stop/continue. The lock is an `fcntl`
   record lock, so it vanishes with its holder even on `SIGKILL`. `--no-lock` overrides it.
-* **Signals.** `SIGINT/TERM/HUP/QUIT` release every limited process and exit 0. A signal that was
-  already ignored at start (e.g. `SIGHUP` under `nohup`) stays ignored.
+* **Signals.** `SIGINT/TERM/HUP/QUIT` release every limited process and exit 0. In command mode the
+  signal is also passed on to the command (two seconds to end) and cpulimit exits with its status,
+  or `128+N`. A signal that was already ignored at start (e.g. `SIGHUP` under `nohup`) stays ignored.
 * `-h` exits with status 1, as it always has.
 
 ## Documentation

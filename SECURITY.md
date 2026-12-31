@@ -14,7 +14,7 @@ processes that user may signal.
 
 - **Target.** `-p`, `-e` and `COMMAND` select what is limited. A user can only limit processes
   they could already stop with `kill -STOP`. A process that cpulimit is not permitted to signal
-  is refused at once.
+  is refused at once; process 1 is never a target.
 - **Command mode.** `cpulimit [options] COMMAND [ARGS]` starts `COMMAND` with `execvp()`, that
   is, as the caller, with the caller's environment and `PATH`. There is no shell: arguments are
   passed as an argument vector and are not interpreted. Running a command the caller chose is
