@@ -1,6 +1,16 @@
 <!--meta title="Upgrading" desc="What changes when moving to this cpulimit from the original 0.2.x or 0.3.2, or from an earlier 1.x release." section="Project" order="10" -->
 <p class="lead">Log lines, exit statuses and the options <code>-p -e -l -c -i -m -v -z</code> are unchanged from the original, so existing scripts keep working. These are the differences a script or an operator can notice.</p>
 
+<h2 id="from-1-x">From 1.x to 2.0</h2>
+<p>Only the exit statuses of command mode and what happens to the command when cpulimit is told to stop change. Options, log text, <code>-p</code> and <code>-e</code> mode are the same. A script that tests for <code>0</code> after <code>SIGTERM</code>, for the raw wait status of a killed command, or for <code>255</code> from a command that does not start must change.</p>
+<div class="tw"><table>
+  <tr><th>Case (command mode)</th><th>1.x</th><th>2.0</th></tr>
+  <tr><td>command does not exist</td><td>255</td><td>127</td></tr>
+  <tr><td>command exists but cannot be run</td><td>255</td><td>126</td></tr>
+  <tr><td>command killed by signal <code>N</code></td><td><code>N</code> (raw wait status)</td><td><code>128+N</code></td></tr>
+  <tr><td><code>SIGINT</code>, <code>SIGTERM</code>, <code>SIGHUP</code> or <code>SIGQUIT</code> sent to cpulimit</td><td>command left running, exit 0</td><td>signal passed on, two seconds for the command, then its status or <code>128+N</code></td></tr>
+</table></div>
+
 <h2 id="from-1-0-3">From 1.0.3 to 1.0.4</h2>
 <ul>
   <li>Nothing to change. Options, exit statuses and log text are the same.</li>

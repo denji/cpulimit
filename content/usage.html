@@ -36,10 +36,10 @@ cpulimit -l 25 -i -e make       <span class="c"># make and everything it spawns<
 <h3>A command</h3>
 <div class="cp"><pre><code>cpulimit -l 80 -- make -j8      <span class="c"># exit status is make's</span>
 cpulimit -l 30 -i -- ./build.sh <span class="c"># the script and its children</span></code></pre></div>
-<p>In command mode there is exactly one cpulimit process; the command is its child. Its exit status comes straight from <code>waitpid()</code>, and if it was killed by a signal the raw wait status is returned, as before.</p>
+<p>In command mode there is exactly one cpulimit process; the command is its child. Its exit status is the command's; if a signal <code>N</code> killed it, the status is <code>128+N</code>, as a shell reports it. If the command cannot be started the status is 127 (it does not exist) or 126 (it exists but cannot be run). Before 2.0.0 a killed command gave the raw wait status and a command that did not start gave 255.</p>
 <h3>As a service</h3>
 <div class="cp"><pre><code>cpulimit -d -s -P /run/cpulimit.pid -l 30 -e backup
-kill "$(cat /run/cpulimit.pid)"   <span class="c"># SIGTERM: releases the target, exits 0</span></code></pre></div>
+kill "$(cat /run/cpulimit.pid)"   <span class="c"># SIGTERM: releases the target, exits 0 (-p and -e mode)</span></code></pre></div>
 
 <h2 id="exit">Exit statuses</h2>
 <div class="tw"><table>
@@ -48,10 +48,12 @@ kill "$(cat /run/cpulimit.pid)"   <span class="c"># SIGTERM: releases the target
   <tr><td><code>1</code></td><td>Usage error, a target that is already limited, or a target that is cpulimit itself. Also <code>-h</code>.</td></tr>
   <tr><td><code>2</code></td><td>The control loop failed (an allocation or a system call).</td></tr>
   <tr><td>other</td><td>In command mode: the command's own status.</td></tr>
+  <tr><td><code>126</code>, <code>127</code></td><td>In command mode: the command exists but cannot be run, or does not exist.</td></tr>
+  <tr><td><code>128+N</code></td><td>In command mode: signal <code>N</code> killed the command (137 for <code>SIGKILL</code>), or this stop signal was passed on and the command was still running after two seconds. <code>SIGTERM</code> gives 143, <code>SIGHUP</code> 129.</td></tr>
 </table></div>
 
 <h2 id="signals">Signals</h2>
-<p><code>SIGINT</code>, <code>SIGTERM</code>, <code>SIGHUP</code> and <code>SIGQUIT</code> make cpulimit send <code>SIGCONT</code> to every process it has been limiting, then exit. A signal that was already ignored when cpulimit started (for example <code>SIGHUP</code> under <code>nohup</code>) stays ignored. <code>SIGPIPE</code> is ignored, so a closed stdout cannot kill the limiter while a target is stopped.</p>
+<p><code>SIGINT</code>, <code>SIGTERM</code>, <code>SIGHUP</code> and <code>SIGQUIT</code> make cpulimit send <code>SIGCONT</code> to every process it has been limiting, then exit. In command mode the signal is also passed on to the command, which is given two seconds to end; cpulimit then exits with the command's status, or <code>128+N</code> if it is still running. <code>SIGINT</code>, <code>SIGQUIT</code> and <code>SIGHUP</code> are not passed on when stdin is a terminal that cpulimit is in the foreground of, because the terminal has already sent them to the command. A signal that was already ignored when cpulimit started (for example <code>SIGHUP</code> under <code>nohup</code>) stays ignored. <code>SIGPIPE</code> is ignored, so a closed stdout cannot kill the limiter while a target is stopped.</p>
 
 <h2 id="lock">One limiter per target</h2>
 <p>Two limiters on the same process undo each other's stop and continue, so the second is refused (exit 1) with the pid of the first. The lock is an <code>fcntl</code> record lock in <code>$XDG_RUNTIME_DIR/cpulimit/</code> (or <code>/tmp/cpulimit-&lt;euid&gt;/</code>), keyed on pid and start time. It disappears with its holder, even on <code>SIGKILL</code>, so there are no stale locks. <code>--no-lock</code> overrides it.</p>

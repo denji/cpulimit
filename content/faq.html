@@ -3,7 +3,7 @@
 <p>If cpulimit is killed with <code>SIGKILL</code>, or by the out-of-memory killer, or crashes while the target is in its stop slice, the target stays stopped (state <code>T</code> in <code>ps</code>). No user-space program can prevent this; a supervising process could, but it would bring back the original's orphaned-limiter defect. Resume the target:</p>
 <div class="cp"><pre><code>kill -CONT 1234
 pkill -CONT -f 'the command line'     <span class="c"># or by name</span></code></pre></div>
-<p>A normal stop of cpulimit (<code>SIGINT</code>, <code>SIGTERM</code>, <code>SIGHUP</code>, <code>SIGQUIT</code>, the target exiting, an error) always sends <code>SIGCONT</code> first. Use those, not <code>SIGKILL</code>, to stop a limiter.</p>
+<p>A normal stop of cpulimit (<code>SIGINT</code>, <code>SIGTERM</code>, <code>SIGHUP</code>, <code>SIGQUIT</code>, the target exiting, an error) always sends <code>SIGCONT</code> first. Use those, not <code>SIGKILL</code>, to stop a limiter. In command mode, since 2.0.0, the signal is also passed on to the command, so <code>timeout 60 cpulimit -l 30 -- cmd</code> ends <code>cmd</code> too.</p>
 
 <h2 id="no-effect">The limit seems to have no effect</h2>
 <ul>

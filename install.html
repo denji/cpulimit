@@ -46,7 +46,7 @@ make static-install</code></pre></div>
 <p>The static build uses its own object directory, so it never mixes with a dynamic one.</p>
 
 <h2 id="release-binaries">Release binaries</h2>
-<p>Tagged releases are meant to carry static musl binaries (x86_64, aarch64, armv7, i686, ppc64le, s390x, riscv64) with a <code>.sha256</code> file each. The release workflow has not produced a release yet, so look at the <a href="https://github.com/denji/cpulimit/releases">releases page</a> to see whether one exists for your version before relying on it. How to check a download: <a href="releases.html#verify">Releases</a>.</p>
+<p>Tagged releases are meant to carry static musl binaries (x86_64, aarch64, armv7, i686, ppc64le, s390x, riscv64) and, from 2.0.0, one universal macOS binary (<code>cpulimit-macos-universal</code>: arm64 and x86_64, signed ad hoc and not notarized), with a <code>.sha256</code> file each. A macOS binary downloaded in a browser is quarantined; clear it with <code>xattr -d com.apple.quarantine cpulimit-macos-universal</code>. The release workflow has not produced a release yet, so look at the <a href="https://github.com/denji/cpulimit/releases">releases page</a> to see whether one exists for your version before relying on it. How to check a download: <a href="releases.html#verify">Releases</a>.</p>
 
 <h2 id="packagers">Notes for packagers</h2>
 <ul>
@@ -59,7 +59,7 @@ make static-install</code></pre></div>
 <p>All of Linux (glibc and musl), macOS, FreeBSD, OpenBSD and NetBSD have a process iterator; the honest version of how much each was run is on the <a href="platforms.html">platforms page</a>. Short form: Linux is tested heavily, macOS and OpenBSD run the unit tests in CI, FreeBSD and the other BSDs are built and report their results to a non-gating workflow, and NetBSD and Solaris/illumos have not yet been confirmed on a real system.</p>
 <nav class="pager" aria-label="Previous and next page"><span></span><a rel="next" href="usage.html"><small>Next</small>Usage</a></nav></article><nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#build">Build and install</a></li><li><a href="#static">Static binary</a></li><li><a href="#release-binaries">Release binaries</a></li><li><a href="#packagers">Notes for packagers</a></li><li><a href="#platforms-short">Which systems are tested</a></li></ul></nav></main></div>
 <footer><div class="wrap">
-  <p>cpulimit 1.0.4 · GPL-2.0-or-later · <a href="https://github.com/denji/cpulimit/blob/master/CHANGELOG.md">changelog</a> · <a href="https://github.com/denji/cpulimit/issues">report a problem</a>. Page <a href="https://github.com/denji/cpulimit/blob/gh-pages/content/install.html">source</a>.</p>
+  <p>cpulimit 2.0.0 · GPL-2.0-or-later · <a href="https://github.com/denji/cpulimit/blob/master/CHANGELOG.md">changelog</a> · <a href="https://github.com/denji/cpulimit/issues">report a problem</a>. Page <a href="https://github.com/denji/cpulimit/blob/gh-pages/content/install.html">source</a>.</p>
   <p>Originally by Angelo Marletta; this fork is maintained at <a href="https://github.com/denji/cpulimit">denji/cpulimit</a>. Contributors: <a href="https://github.com/denji/cpulimit/blob/master/AUTHORS">AUTHORS</a>. The site is built from <code>content/</code>, <code>site.json</code> and <code>data/results.json</code> by <code>tools/build.py</code>.</p>
 </div></footer>
 <script src="site.js" defer></script>
