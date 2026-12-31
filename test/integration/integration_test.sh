@@ -40,6 +40,9 @@ saw_stopped "$TARGET" 5 && ok "command mode: the target is being limited" || bad
 kill -TERM "$LP"
 wait_for 3 gone "$LP" && ok "command mode: SIGTERM to the limiter ends it" || bad "command mode: limiter survived SIGTERM"
 wait "$LP" 2>/dev/null
+RC=$?
+check "command mode: SIGTERM to the limiter gives 128+15" [ "$RC" -eq 143 ]
+wait_for 3 gone "$TARGET" && ok "command mode: SIGTERM is passed on, the command ends with its limiter" || bad "command mode: the command outlived its limiter"
 sleep 0.1
 # this is the defect the redesign removes: signalling only the parent used to leave a limiter running
 LEFT=$(for d in /proc/[0-9]*; do
@@ -56,10 +59,37 @@ kill -9 "$TARGET" 2>/dev/null
 check "command exit status 7 is returned" [ $? -eq 7 ]
 OUT=$("$BIN" -l 100 sh -c 'kill -9 $$' 2>&1)
 RC=$?
-check "a command killed by a signal gives the raw wait status (9)" [ "$RC" -eq 9 ]
+check "a command killed by a signal gives 128+N (137)" [ "$RC" -eq 137 ]
 case $OUT in *"terminated abnormally"*) ok "killed command: message printed" ;; *) bad "killed command: no 'terminated abnormally' message" "$OUT" ;; esac
 "$BIN" -l 100 /nonexistent/program > "$WORK/nx.out" 2>&1
-check "a command that cannot be executed fails" [ $? -ne 0 ]
+check "a command that does not exist gives 127" [ $? -eq 127 ]
+"$BIN" -l 100 "$WORK" > "$WORK/nx.out" 2>&1
+check "a command that cannot be run (a directory) gives 126" [ $? -eq 126 ]
+: > "$WORK/plain"
+"$BIN" -l 100 "$WORK/plain" > "$WORK/nx.out" 2>&1
+check "a command that is not executable gives 126" [ $? -eq 126 ]
+"$BIN" -l 100 sh -c 'kill -TERM $$' > /dev/null 2>&1
+check "a command killed by SIGTERM gives 143" [ $? -eq 143 ]
+
+# ---------------------------------------------------------------- the command is told when its limiter is
+# SIGHUP and SIGTERM are passed on (stdin is not a terminal here); a command that ignores the
+# signal is given two seconds, then left running and not stopped; the limiter reports 128+N
+for sig in HUP TERM; do
+    "$SPAWN" "$BIN" -l 10 sh -c 'sleep 30 & echo $! > "$0"; wait' "$WORK/fw.pid" > /dev/null 2>&1 &
+    FL=$!
+    track "$FL"
+    wait_for 3 test -s "$WORK/fw.pid"
+    FT=$(children_of "$FL" | head -1)
+    kill -"$sig" "$FL"
+    wait_for 4 gone "$FL" && ok "SIG$sig passed on: the limiter ends" || { bad "SIG$sig passed on: the limiter is still running"; kill -9 "$FL"; }
+    wait "$FL" 2>/dev/null
+    RC=$?
+    if [ "$sig" = HUP ]; then want=129; else want=143; fi
+    check "SIG$sig passed on: the limiter exits with 128+N ($want)" [ "$RC" -eq "$want" ]
+    wait_for 3 gone "$FT" && ok "SIG$sig passed on: the command ended" || { bad "SIG$sig passed on: the command is still running"; kill -9 "$FT" 2>/dev/null; }
+    kill -9 "$(cat "$WORK/fw.pid" 2>/dev/null)" 2>/dev/null
+    rm -f "$WORK/fw.pid"
+done
 
 # ---------------------------------------------------------------- an ignored signal stays ignored (nohup)
 start_busy
@@ -137,6 +167,30 @@ if [ -r "/proc/$BP/cmdline" ] && [ "$first_word" != "$WORK/cl_target_$$" ]; then
     printf 'skip  -e by name (cmdline starts with "%s": emulated process)\n' "$first_word"
 else
     saw_stopped "$BP" 6 && ok "-e: the process is found by name and limited" || bad "-e: the process was not limited"
+fi
+kill -TERM "$LP"; wait_for 3 gone "$LP"; wait "$LP" 2>/dev/null
+kill -9 "$BP"; wait "$BP" 2>/dev/null
+
+# a very long program path (two 200-character directory and file names): command mode and -e by path
+LONGD="$WORK/$(printf 'd%.0s' $(seq 1 200))"
+LONGN=$(printf 'x%.0s' $(seq 1 200))
+mkdir -p "$LONGD" && cp "$BUSY" "$LONGD/$LONGN" && TRUE_BIN=/bin/true; [ -x "$TRUE_BIN" ] || TRUE_BIN=/usr/bin/true
+if [ -x "$TRUE_BIN" ]; then
+    cp "$TRUE_BIN" "$LONGD/t$LONGN"
+    "$BIN" -l 100 "$LONGD/t$LONGN" > /dev/null 2>&1
+    check "a 400-character command path runs in command mode" [ $? -eq 0 ]
+fi
+"$SPAWN" "$LONGD/$LONGN" > /dev/null 2>&1 &
+BP=$!
+track "$BP"
+"$SPAWN" "$BIN" -l 10 -e "$LONGD/$LONGN" > /dev/null 2>&1 &
+LP=$!
+track "$LP"
+first_word=$(tr '\0' '\n' < "/proc/$BP/cmdline" 2>/dev/null | head -n 1)
+if [ -r "/proc/$BP/cmdline" ] && [ "$first_word" != "$LONGD/$LONGN" ]; then
+    printf 'skip  -e by a long path (cmdline starts with another program: emulated process)\n'
+else
+    saw_stopped "$BP" 6 && ok "-e: a 400-character path is matched and the process limited" || bad "-e: a 400-character path was not matched"
 fi
 kill -TERM "$LP"; wait_for 3 gone "$LP"; wait "$LP" 2>/dev/null
 kill -9 "$BP"; wait "$BP" 2>/dev/null

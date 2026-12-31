@@ -140,7 +140,7 @@ command_case() {
     check "$label: the busy process is the limiter's own child (the wrapper exec'd)" [ "$(children_of "$lp" | head -n 1)" = "$tp" ]
     if saw_stopped "$tp" 5; then ok "$label: the command is limited"; else bad "$label: the command was never stopped"; fi
     end_limiter "$lp"
-    check "$label: SIGTERM ends the limiter with 0" [ "$RC" -eq 0 ]
+    check "$label: SIGTERM ends the limiter with 143 (passed on to the command)" [ "$RC" -eq 143 ]
     sleep 0.1
     kill -9 "$tp" 2>/dev/null; wait "$tp" 2>/dev/null
 }
@@ -171,7 +171,7 @@ tree_case() {
     if saw_stopped "$tp" 6; then ok "$label: -i limits the descendant"; else bad "$label: the descendant was never stopped"; fi
     all=$(descendants_of "$lp")
     end_limiter "$lp"
-    check "$label: the limiter exits 0" [ "$RC" -eq 0 ]
+    check "$label: the limiter exits 143 (SIGTERM passed on to the command)" [ "$RC" -eq 143 ]
     sleep 0.1
     left=""
     for d in $all; do

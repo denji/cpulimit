@@ -36,7 +36,7 @@ jobs:
             apk add --no-cache build-base make procps coreutils bash
             make WERROR=1 CFLAGS="-O2 -g" LDFLAGS="-static" check SKIP_INTEGRATION=1
             make clean
-            make CFLAGS="-O2" LDFLAGS="-static" all
+            make CFLAGS="-Os -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables" LDFLAGS="-static -Wl,--gc-sections" all
             strip build/cpulimit
             file build/cpulimit 2>/dev/null || true
             ./build/cpulimit -V'
@@ -48,9 +48,38 @@ jobs:
           name: cpulimit-${{ matrix.arch }}
           path: dist/*
 
+  macos:
+    timeout-minutes: 30
+    name: macOS universal (arm64 + x86_64)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: tests (native arm64)
+        run: make WERROR=1 check SKIP_INTEGRATION=1
+      - name: build both architectures, join, sign ad hoc
+        run: |
+          set -eu
+          FLAGS="-Os -mmacosx-version-min=11.0"
+          # one build per architecture: the dependency files (-MMD) cannot be made for two at once
+          for arch in arm64 x86_64; do
+            make BUILD=build-$arch CFLAGS="$FLAGS -arch $arch" LDFLAGS="-arch $arch" all
+            strip build-$arch/cpulimit
+          done
+          mkdir -p dist
+          lipo -create -output dist/cpulimit-macos-universal build-arm64/cpulimit build-x86_64/cpulimit
+          # lipo invalidates the signature that the linker added on arm64
+          codesign --force --sign - dist/cpulimit-macos-universal
+          lipo -info dist/cpulimit-macos-universal
+          dist/cpulimit-macos-universal -V
+          (cd dist && shasum -a 256 cpulimit-macos-universal > cpulimit-macos-universal.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpulimit-macos
+          path: dist/*
+
   publish:
     timeout-minutes: 30
-    needs: static
+    needs: [static, macos]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     steps:

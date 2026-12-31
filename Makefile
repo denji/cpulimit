@@ -32,7 +32,9 @@ COMPAT_BIN := $(SRCDIR)/$(NAME)
 FUZZ_DIR   := fuzz
 
 # Mandatory flags live here so a user-supplied CFLAGS cannot drop them.
-ALL_CPPFLAGS := -D_GNU_SOURCE -I$(SRCDIR) $(CPPFLAGS)
+# 64-bit file offsets everywhere; on Linux also a 64-bit time_t where glibc offers one (32-bit
+# systems, glibc 2.34 and later; musl already has it and other libcs ignore the macro).
+ALL_CPPFLAGS := -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 $(if $(filter Linux,$(UNAME)),-D_TIME_BITS=64) -I$(SRCDIR) $(CPPFLAGS)
 ALL_CFLAGS   := -Wall -Wextra $(if $(WERROR),-Werror) $(CFLAGS)
 
 LDLIBS_PLAT := -lm

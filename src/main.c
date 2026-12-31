@@ -52,6 +52,12 @@
 
 #define MAX_PRIORITY (-10)
 
+//exit statuses when the command cannot be started, as in a shell
+#define EXIT_COMMAND_NOT_RUN 126
+#define EXIT_COMMAND_NOT_FOUND 127
+//how long the command gets to end after it was told to
+#define COMMAND_GRACE_NS 2000000000LL
+
 /* GLOBAL VARIABLES */
 
 //the "family"
@@ -104,6 +110,18 @@ static void install_signals(void) {
     /* a closed pipe on stdout must not kill us while a target is stopped */
     signal(SIGPIPE, SIG_IGN);
     sigprocmask(SIG_BLOCK, &block, &wait_mask);
+}
+
+//back to the default action for the signals we caught, in the child before exec
+static void reset_stop_signals(void) {
+    int i;
+    for (i = 0; i < NSTOP; i++) {
+        struct sigaction cur;
+        //a signal that was ignored when we started is not caught, so leave it as it was
+        if (sigaction(stop_signals[i], NULL, &cur) == 0 && cur.sa_handler == on_stop_signal) {
+            signal(stop_signals[i], SIG_DFL);
+        }
+    }
 }
 
 //let all the processes we know of continue, in case we stopped them
@@ -346,6 +364,58 @@ static int reap_child(pid_t child, int *status) {
     }
 }
 
+//the exit status for a command that ended with this wait status: its own, or 128 + the signal
+//that killed it, as a shell reports it
+static int command_exit_status(int status) {
+    if (WIFEXITED(status)) {
+        return WEXITSTATUS(status);
+    }
+    if (WIFSIGNALED(status)) {
+        return 128 + WTERMSIG(status);
+    }
+    return 1;
+}
+
+//the terminal sends ^C, ^\ and hangup to the whole foreground group, which includes the command
+static int terminal_reaches_command(void) {
+    return isatty(STDIN_FILENO) && tcgetpgrp(STDIN_FILENO) == getpgrp();
+}
+
+/*
+ * We were asked to stop (stop_signal) while the command runs under us. Let it continue, pass
+ * the signal on unless the terminal already delivered it, give the command a moment to end and
+ * exit with its status; if it does not end, with 128 + the signal. A second signal ends the wait.
+ * Without this the command would outlive its limiter, running unlimited.
+ */
+static void end_command_on_signal(pid_t child) {
+    int sig = (int)stop_signal;
+    int status = 0;
+    long long waited;
+    kill(child, SIGCONT);
+    if (sig == SIGTERM || !terminal_reaches_command()) {
+        kill(child, sig);
+    }
+    for (waited = 0; waited < COMMAND_GRACE_NS; waited += 20000000LL) {
+        pid_t r = waitpid(child, &status, WNOHANG);
+        if (r == child) {
+            printf("\r");
+            fflush(stdout);
+            exit(command_exit_status(status));
+        }
+        if (r < 0 && errno != EINTR) {
+            break;
+        }
+        stop_signal = 0;
+        wait_ns(20000000LL, &wait_mask);
+        if (stop_signal) {
+            break;
+        }
+    }
+    printf("\r");
+    fflush(stdout);
+    exit(128 + sig);
+}
+
 //run the command as a child and limit it; never returns
 static void run_command(const struct cli_config *cfg, char **argv, int argc, double limit) {
     int i;
@@ -377,13 +447,17 @@ static void run_command(const struct cli_config *cfg, char **argv, int argc, dou
     if (child < 0) {
         exit(EXIT_FAILURE);
     } else if (child == 0) {
-        //target process code: it must not inherit our signal setup
+        //target process code: it must not inherit our signal setup. The handlers go first, so a
+        //signal that arrives before the exec has its default effect instead of setting our flag
+        reset_stop_signals();
         sigprocmask(SIG_SETMASK, &wait_mask, NULL);
         signal(SIGPIPE, SIG_DFL);
-        int ret = execvp(cmd, cmd_args);
-        //if we are here there was an error, show it
+        (void)execvp(cmd, cmd_args);
+        //if we are here there was an error, show it; the status follows the shell's convention:
+        //127 when the command does not exist, 126 when it exists but cannot be run
+        int saved = errno;
         perror("Error");
-        exit(ret);
+        _exit(saved == ENOENT || saved == ENOTDIR ? EXIT_COMMAND_NOT_FOUND : EXIT_COMMAND_NOT_RUN);
     }
     free((void *)cmd_args);
     //parent code: it is the limiter, and the target is its child, so it learns how the target
@@ -392,30 +466,20 @@ static void run_command(const struct cli_config *cfg, char **argv, int argc, dou
         report(LOG_INFO, stdout, "Limiting process %d\n", child);
     }
     enum limit_end end = limit_process(child, limit, cfg->include_children, cfg->min_cpu, cfg->chunk_us);
-    if (end == LIMIT_SIGNALLED) {
-        //fix ^C little problem
-        printf("\r");
-        fflush(stdout);
-        exit(0);
-    }
     if (end == LIMIT_FAILED) {
         kill(child, SIGCONT);
         exit(2);
     }
-    if (reap_child(child, &status) != 0) {
-        kill(child, SIGCONT);
-        printf("\r");
-        fflush(stdout);
-        exit(0);
+    if (end == LIMIT_SIGNALLED || reap_child(child, &status) != 0) {
+        end_command_on_signal(child);
     }
-    if (WIFEXITED(status)) {
-        if (verbose) {
-            report(LOG_INFO, stdout, "Process %d terminated with exit status %d\n", child, (int)WEXITSTATUS(status));
-        }
-        exit(WEXITSTATUS(status));
+    if (WIFEXITED(status) && verbose) {
+        report(LOG_INFO, stdout, "Process %d terminated with exit status %d\n", child, (int)WEXITSTATUS(status));
     }
-    printf("Process %d terminated abnormally\n", child);
-    exit(status);
+    if (!WIFEXITED(status)) {
+        printf("Process %d terminated abnormally\n", child);
+    }
+    exit(command_exit_status(status));
 }
 
 int main(int argc, char **argv) {
