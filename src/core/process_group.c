@@ -74,6 +74,9 @@ int find_process_by_name(const char *process_name) {
         if (proc.pid == getpid()) {
             continue;  //never match ourselves: "-e cpu" would otherwise find cpulimit itself
         }
+        if (proc.pid == 1) {
+            continue;  //init is never a target (-p 1 is refused too): stopping it can hang the system
+        }
         if (strncmp(command, process_name, len) != 0) {
             continue;
         }

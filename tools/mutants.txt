@@ -28,3 +28,4 @@ limiter: process without a sample is not stopped | src/core/limiter.c | s|return
 limiter: -m threshold is inclusive | src/core/limiter.c | s|cpu_usage > minimum;|cpu_usage >= minimum;|
 lock: group/world-writable directory accepted | src/runtime/lock.c | s|return (st.st_mode \& (S_IWGRP \| S_IWOTH)) == 0;|return 1;|
 lock: symbolic link followed in the XDG base | src/runtime/lock.c | s|O_RDONLY \| O_DIRECTORY \| O_NOFOLLOW \| O_CLOEXEC|O_RDONLY \| O_DIRECTORY \| O_CLOEXEC|
+init: name search can find process 1 | src/core/process_group.c | s|if (proc.pid == 1) {|if (0) {|

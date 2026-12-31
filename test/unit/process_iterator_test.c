@@ -460,6 +460,28 @@ void test_find_by_name(const char *argv0) {
     reap(kid);
 }
 
+//init is never a target: a name that only init has finds nothing, and one it shares finds another
+void test_find_by_name_skips_init() {
+    struct process_iterator it;
+    struct process proc;
+    struct process_filter filter;
+    char name[PATH_MAX + 1] = "";
+    memset(&filter, 0, sizeof(filter));
+    filter.need_command = 1;
+    init_process_iterator(&it, &filter);
+    while (get_next_process(&it, &proc) != -1) {
+        if (proc.pid == 1) {
+            snprintf(name, sizeof(name), "%s", base_name(proc.command));
+            break;
+        }
+    }
+    close_process_iterator(&it);
+    if (name[0] != '\0') {
+        int r = find_process_by_name(name);
+        CHECK(r != 1 && r != -1);
+    }
+}
+
 void test_find_by_pid() {
     CHECK(find_process_by_pid(getpid()) == getpid());
     CHECK(find_process_by_pid(2147483646) == 0);  //no such process
@@ -486,6 +508,7 @@ int main(int argc, char **argv) {
     test_zombie_is_not_reported();
     test_deep_descendants();
     test_find_by_name(argv[0]);
+    test_find_by_name_skips_init();
     test_find_by_pid();
     return 0;
 }
